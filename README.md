@@ -1,39 +1,40 @@
 # DailyHotNews
 
-這個專案提供 Python 程式，讀取經濟日報「最熱」排行，並將前五則新聞的標題、發布時間、列表短導讀和原文連結整理成 Word 文件。
+這個專案會抓取經濟日報「最熱」排行前五則新聞，並把標題、發布時間、原文網址與可讀取的文章文字存成 TXT。程式**只負責抓新聞，不會呼叫 AI，也不會自行產生重點摘要**。
 
 ## 系統需求
 
 - Python 3.10 或更新版本
 - `lxml`
-- `python-docx`
 
-安裝所需套件：
+安裝套件：
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-## 產生 Word 文件
-
-使用預設輸出路徑：
+## 執行抓取程式
 
 ```powershell
-python generate_hot_news_docx.py
+python generate_hot_news_txt.py
 ```
 
-預設會將文件存到 `output/HotNews_YYYY-MM-DD.docx`。
-
-若要指定其他輸出位置：
+預設會建立 `output/HotNews_Raw_YYYY-MM-DD.txt`。也可以指定儲存位置：
 
 ```powershell
-python generate_hot_news_docx.py --output "C:\path\to\Economic_Daily_News_Top_5.docx"
+python generate_hot_news_txt.py --output "C:\path\to\HotNews_Raw.txt"
 ```
 
-程式會讀取經濟日報「最熱」清單，依頁面順序擷取前五則新聞，並在 Word 文件中列出標題、發布時間、列表頁短導讀及原文連結。文件不會重製新聞全文。
+程式會依照經濟日報排行頁顯示順序抓取前五則，再逐篇讀取新聞頁。如果頁面沒有可讀的文章內文，會改用排行頁短導讀。執行程式**不需要設定 `OPENAI_API_KEY`**。
+
+## 取得 AI 重點整理
+
+抓取完成後，把產生的 `HotNews_Raw_日期.txt` 上傳到這個聊天室，並告訴我「請把五篇新聞整理成一段繁體中文重點，產生 TXT」。我會讀取檔案、整理重點，再把新的 TXT 回傳給你。
+
+這段摘要由聊天室中的 AI 助手完成。你的本機程式不能直接呼叫目前這個聊天室，因此只執行程式時會得到原始新聞 TXT，不會自動得到 AI 摘要。
 
 ## 專案文件
 
-- [繁體中文架構與抓取邏輯說明](ARCHITECTURE.zh-TW.md)
-- [前五則新聞重點整理範例](Economic_Daily_Top_5_AI_Key_Points_2026-12-21.txt)
+- [繁體中文架構與抓取邏輯](ARCHITECTURE.zh-TW.md)
+- [繁體中文 AI 重點整理範例](Economic_Daily_Top_5_AI_Key_Points_2026-12-21.txt)
 
