@@ -1,22 +1,29 @@
-"""Fetch the five hottest Economic Daily News stories and save their text to TXT."""
+"""Fetch five hot stories, accept a chat-generated summary, and email it."""
 
 from __future__ import annotations
 
-import argparse
+import os
 import re
+import smtplib
+import ssl
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
+from email.message import EmailMessage
 
 from lxml import html
+from dotenv import load_dotenv
+
+
+load_dotenv()
 
 
 HOT_NEWS_URL = "https://money.udn.com/rank/pv/1001/5590"
 USER_AGENT = "DailyHotNews/1.0 (personal news digest)"
+DEFAULT_EMAIL = "yunxiangwang777@gmail.com"
 
 
 @dataclass(frozen=True)
@@ -112,46 +119,60 @@ def get_article_text(story: Story) -> Story:
     return Story(story.rank, story.title, story.url, story.published, story.teaser, body[:12000])
 
 
-def write_text(stories: list[Story], output_path: Path) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    captured_at = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
-    sections = [f"經濟日報熱門新聞前五則（擷取時間：{captured_at}）"]
-    for story in stories:
-        sections.append(
-            f"第{story.rank}則｜{story.title}\n發布時間：{story.published}\n"
-            f"網址：{story.url}\n文章內容：{story.article_text}"
+def send_summary_email(stories: list[Story], summary: str) -> None:
+    sender = os.environ.get("GMAIL_ADDRESS", DEFAULT_EMAIL)
+    recipient = os.environ.get("NEWS_EMAIL_TO", DEFAULT_EMAIL)
+    app_password = os.environ.get("GMAIL_APP_PASSWORD")
+    if not app_password:
+        raise RuntimeError(
+            "GMAIL_APP_PASSWORD is not set. Set your Google app password in this environment first."
         )
-    content = "\n\n".join(sections) + "\n"
-    output_path.write_text(content, encoding="utf-8")
+
+    captured_at = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+    story_lines = "\n".join(f"{item.rank}. {item.title}" for item in stories)
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = recipient
+    message["Subject"] = f"經濟日報熱門新聞重點整理｜{captured_at}"
+    message.set_content(
+        f"經濟日報熱門新聞前五則（擷取時間：{captured_at}）\n\n"
+        f"AI 重點整理：\n{summary.strip()}\n\n"
+        f"本次排行：\n{story_lines}\n\n"
+        "資料來源：經濟日報。內容為新聞摘要，不構成投資建議。"
+    )
+    context = ssl.create_default_context()
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as smtp:
+        smtp.login(sender, app_password.replace(" ", ""))
+        smtp.send_message(message)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Fetch the five hottest Economic Daily News stories and save their article text to TXT."
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        help="Output .txt path (default: output/HotNews_Raw_YYYY-MM-DD.txt).",
-    )
-    args = parser.parse_args()
-
-    now = datetime.now().astimezone()
-    output_path = args.output or Path("output") / f"HotNews_Raw_{now:%Y-%m-%d}.txt"
+    if not os.environ.get("GMAIL_APP_PASSWORD"):
+        print(
+            "GMAIL_APP_PASSWORD is not set. Add your Google app password to the environment first.",
+            file=sys.stderr,
+        )
+        return 1
     try:
         stories = get_top_stories(5)
-        print("Fetched top-five ranking. Reading article pages...")
+        print("已抓到經濟日報熱門前五則，正在讀取文章內容……")
         stories = [get_article_text(story) for story in stories]
         for story in stories:
-            print(f"{story.rank}. {story.title} ({len(story.article_text)} chars)")
-        write_text(stories, output_path)
-    except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
-        print(f"Could not fetch the hot-news articles: {exc}", file=sys.stderr)
+            preview = story.article_text[:500]
+            print(f"\n第{story.rank}則｜{story.title}\n發布時間：{story.published}\n{preview}")
+        print(
+            "\n請把上面五則內容交給聊天室中的 AI 彙整，再將 AI 回覆的摘要貼到這個視窗。"
+        )
+        print("摘要貼完後，按 Ctrl+Z 再按 Enter，程式就會寄出郵件。")
+        summary = sys.stdin.read().strip()
+        if not summary:
+            raise RuntimeError("No summary was entered; no email was sent.")
+        send_summary_email(stories, summary)
+    except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, smtplib.SMTPException) as exc:
+        print(f"執行失敗，郵件未寄出：{exc}", file=sys.stderr)
         return 1
 
-    print(f"Created {output_path.resolve()} with {len(stories)} stories.")
-    for story in stories:
-        print(f"{story.rank}. {story.title}")
+    print(f"已將五則熱門新聞摘要寄到 {os.environ.get('NEWS_EMAIL_TO', DEFAULT_EMAIL)}。")
     return 0
 
 

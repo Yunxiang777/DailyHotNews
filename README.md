@@ -1,11 +1,12 @@
 # DailyHotNews
 
-這個專案會抓取經濟日報「最熱」排行前五則新聞，並把標題、發布時間、原文網址與可讀取的文章文字存成 TXT。程式**只負責抓新聞，不會呼叫 AI，也不會自行產生重點摘要**。
+這個專案會抓取經濟日報「最熱」排行前五則，讓聊天室中的 AI 助手彙整摘要，再由程式把摘要寄到你的 Gmail。程式不會呼叫 AI API，也不會產生 TXT。
 
 ## 系統需求
 
 - Python 3.10 或更新版本
 - `lxml`
+- Gmail 應用程式密碼（只放在本機 `.env`，不提交到 Git）
 
 安裝套件：
 
@@ -13,28 +14,45 @@
 python -m pip install -r requirements.txt
 ```
 
-## 執行抓取程式
+## 第一次設定寄信
 
-```powershell
-python generate_hot_news_txt.py
+程式使用 Gmail SMTP SSL。Google 應用程式密碼需先啟用 Google 帳戶兩步驟驗證；應用程式密碼不是一般 Gmail 登入密碼。專案根目錄已準備好 `.env`，請用記事本或其他文字編輯器打開，在等號後填入你建立的應用程式密碼：
+
+```text
+GMAIL_APP_PASSWORD=在這裡填入你的應用程式密碼
 ```
 
-預設會建立 `output/HotNews_Raw_YYYY-MM-DD.txt`。也可以指定儲存位置：
+`.env` 已列在 `.gitignore`，所以 Git 不會追蹤或推送這個檔案。不要把密碼貼到聊天室或放進 Python 程式碼。若寄件帳號不同，可在 `.env` 另外設定：
 
-```powershell
-python generate_hot_news_txt.py --output "C:\path\to\HotNews_Raw.txt"
+```text
+GMAIL_ADDRESS=寄件 Gmail
+NEWS_EMAIL_TO=收件 Gmail
 ```
 
-程式會依照經濟日報排行頁顯示順序抓取前五則，再逐篇讀取新聞頁。如果頁面沒有可讀的文章內文，會改用排行頁短導讀。執行程式**不需要設定 `OPENAI_API_KEY`**。
+預設寄件和收件地址都是 `yunxiangwang777@gmail.com`。
 
-## 取得 AI 重點整理
+填好並儲存 `.env` 後，在專案資料夾的 PowerShell 執行：
 
-抓取完成後，把產生的 `HotNews_Raw_日期.txt` 上傳到這個聊天室，並告訴我「請把五篇新聞整理成一段繁體中文重點，產生 TXT」。我會讀取檔案、整理重點，再把新的 TXT 回傳給你。
+```powershell
+python -m pip install -r requirements.txt
+python daily_hot_news_email.py
+```
 
-這段摘要由聊天室中的 AI 助手完成。你的本機程式不能直接呼叫目前這個聊天室，因此只執行程式時會得到原始新聞 TXT，不會自動得到 AI 摘要。
+## 每次執行流程
+
+```powershell
+python daily_hot_news_email.py
+```
+
+1. 程式抓取排行前五則並顯示各篇內容。
+2. 把顯示的新聞內容交給聊天室中的 AI 助手，請它整理成繁體中文摘要。
+3. 將 AI 摘要貼回程式視窗，按 **Ctrl+Z** 再按 **Enter**。
+4. 程式透過 Gmail 寄出摘要郵件。
+
+寄出的郵件會列出摘要和本次前五則標題。程式不能直接呼叫目前這個聊天室，所以第 2 步需要在聊天室完成；SMTP 只負責寄信。執行時不會建立 TXT 檔，也不需要 `OPENAI_API_KEY`。
 
 ## 專案文件
 
-- [繁體中文架構與抓取邏輯](ARCHITECTURE.zh-TW.md)
+- [繁體中文架構與抓取／寄信流程](ARCHITECTURE.zh-TW.md)
 - [繁體中文 AI 重點整理範例](Economic_Daily_Top_5_AI_Key_Points_2026-12-21.txt)
 

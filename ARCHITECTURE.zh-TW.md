@@ -1,47 +1,58 @@
-# 經濟日報熱門新聞擷取程式：架構與抓取邏輯
+# 經濟日報熱門新聞擷取、聊天室摘要與寄信流程
 
-## 程式用途
-
-`generate_hot_news_txt.py` 是 Python 命令列程式。它從經濟日報公開「最熱」排行頁取得前五則，打開每則新聞頁嘗試擷取文章文字，並存成原始 TXT。程式只負責抓取與輸出，**不呼叫 AI、不需要 API 金鑰，也不會自行整理重點**。抓取結果可再交給聊天中的 AI 助手彙整。
-
-## 執行流程
+## 整體流程
 
 ```text
-經濟日報熱門排行頁
-    → HTTP GET 下載 HTML
-    → lxml + XPath 找出前五則
-    → 逐篇讀取文章頁文字
-    → 寫入 output/HotNews_Raw_日期.txt
+daily_hot_news_email.py
+  1. 抓經濟日報熱門前五則與文章內容
+  2. 在終端機顯示抓取結果
+       ↓ 使用者把內容交給聊天室
+聊天室中的 AI 助手整理摘要
+       ↓ 使用者把摘要貼回終端機
+daily_hot_news_email.py
+  3. 透過 Gmail SMTP SSL 寄信
 ```
 
-## 抓取邏輯
+## 為什麼要分成兩段
 
-1. 排行網址由 `HOT_NEWS_URL` 指定：`https://money.udn.com/rank/pv/1001/5590`。
-2. `fetch_html()` 使用 Python 標準函式庫 `urllib.request` 送出 HTTP GET，30 秒逾時，並設定瀏覽器識別及繁體中文語言標頭。
-3. `get_top_stories()` 用 `lxml.html` 解析排行頁，透過 XPath 找出熱門清單中的標題連結，照網頁顯示順序取前五則。網址會補成完整網址，重複網址只收一次。
-4. 每則新聞記錄標題、連結、發布時間及列表短導讀。
-5. `get_article_text()` 逐篇下載文章頁，收集文章段落並清理多餘空白。若公開頁面沒有可讀的足夠內文，則改用排行頁短導讀。
-6. `write_text()` 將五則新聞的標題、發布時間、網址及抓取文字寫入 UTF-8 TXT。預設路徑是 `output/HotNews_Raw_YYYY-MM-DD.txt`。
-7. 程式不會把內容傳送給 AI 服務。需要重點整理時，將輸出的 TXT 提供給聊天中的 AI 助手即可，不需 `OPENAI_API_KEY`。
+本機程式不能直接呼叫這段聊天室裡的模型，也不會使用 `OPENAI_API_KEY`。因此程式先抓新聞並顯示內容；使用者在聊天室請 AI 彙整，再貼回程式。程式收到摘要後，會自動把它和五則新聞標題寄到預設收件匣。整個流程不建立 TXT 檔。
 
-## 安裝與執行
+## 抓取方式
 
-需要 Python 3.10 或更新版本，以及 `lxml`：
+1. 排行網址是 `https://money.udn.com/rank/pv/1001/5590`。
+2. `fetch_html()` 使用 Python 標準函式庫 `urllib.request` 發出 HTTP GET，30 秒逾時，並設定繁體中文語言標頭。
+3. `get_top_stories()` 使用 `lxml.html` 解析 HTML，再以 XPath 找出排行清單的標題連結，依頁面順序擷取五則。
+4. 對每個文章網址執行 `get_article_text()`，擷取可讀段落。若公開頁面沒有足夠內文，則使用排行頁短導讀。
+5. 程式在終端機顯示標題、發布時間及每篇文章開頭內容，供交給聊天室摘要。
+
+## 郵件方式
+
+- 使用 Python 標準函式庫 `smtplib` 與 Gmail SMTP SSL（`smtp.gmail.com:465`）。
+- 寄件帳號讀取 `GMAIL_ADDRESS`，預設為 `yunxiangwang777@gmail.com`。
+- 收件帳號讀取 `NEWS_EMAIL_TO`，預設也是 `yunxiangwang777@gmail.com`。
+- Gmail 應用程式密碼從 `GMAIL_APP_PASSWORD` 讀取。程式不會把密碼輸出、寫入檔案或提交到 Git。
+- `python-dotenv` 會從專案根目錄載入 `.env`；`.env` 已加入 `.gitignore`，密碼不會被 Git 追蹤。
+- 郵件內文包含聊天室摘要、擷取時間與本次前五則標題。
+
+## 執行方式
+
+先把應用程式密碼填入專案根目錄的 `.env`：
+
+```text
+GMAIL_APP_PASSWORD=你的 Google 應用程式密碼
+```
+
+儲存後，在 PowerShell 執行：
 
 ```powershell
-python -m pip install -r requirements.txt
-python generate_hot_news_txt.py
+python daily_hot_news_email.py
 ```
 
-指定輸出位置：
-
-```powershell
-python generate_hot_news_txt.py --output "C:\path\to\HotNews_Raw.txt"
-```
+程式顯示新聞內容後，把內容交給聊天室中的 AI 助手取得繁體中文摘要，再貼回程式視窗；按 Ctrl+Z，再按 Enter，程式會寄出郵件。
 
 ## 限制
 
-- 網站改版可能更動 HTML class 名稱；若 XPath 找不到五則，程式會報錯，需要依最新頁面調整 XPath。
-- 若文章全文不在公開 HTML 中，輸出會包含排行頁短導讀作為替代。
-- 排名會隨網站變動；每次執行得到的前五則可能不同。
+- Google 應用程式密碼需要帳戶啟用兩步驟驗證。Google 說明指出應用程式密碼不建議作為一般首選，並可能因帳戶政策或進階保護而無法使用。
+- 網站改版可能更動 HTML class 名稱；若 XPath 找不到五則，程式會報錯，需要依最新頁面調整。
+- 郵件摘要由聊天室中的 AI 助手產生，不是程式本身呼叫模型生成。
 
