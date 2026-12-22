@@ -54,7 +54,7 @@ python daily_hot_news_email.py
 2. 程式把文章內容傳給 Gemini API，產生一段繁體中文重點摘要。
 3. 程式透過 Gmail 寄出摘要郵件。
 
-郵件只包含摘要和產生時間，不列出排行或資料來源。執行時不會建立 TXT 檔，也不需要 `OPENAI_API_KEY`。
+郵件只包含摘要和產生時間，不列出排行或資料來源。若主要 Gemini 模型暫時忙碌，程式會短暫重試，再改用 `gemini-3.5-flash-lite`。執行時不會建立 TXT 檔，也不需要 `OPENAI_API_KEY`。
 
 ## 專案文件
 

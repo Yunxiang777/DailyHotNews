@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import random
 import re
 import smtplib
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +28,7 @@ HOT_NEWS_URL = "https://money.udn.com/rank/pv/1001/5590"
 USER_AGENT = "DailyHotNews/1.0 (personal news digest)"
 DEFAULT_EMAIL = "yunxiangwang777@gmail.com"
 GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
 
 @dataclass(frozen=True)
@@ -142,11 +145,37 @@ def summarize_stories(stories: list[Story]) -> str:
     )
 
     client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-    summary = (response.text or "").strip()
-    if not summary:
-        raise RuntimeError("Gemini returned an empty summary.")
-    return summary
+    models = (GEMINI_MODEL, GEMINI_FALLBACK_MODEL)
+    last_error: Exception | None = None
+    for model_index, model_name in enumerate(models):
+        if model_index:
+            print(f"{GEMINI_MODEL} 暫時忙碌，改用備用模型 {model_name}……")
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                )
+                summary = (response.text or "").strip()
+                if not summary:
+                    raise RuntimeError("Gemini returned an empty summary.")
+                return summary
+            except Exception as exc:
+                last_error = exc
+                error_text = str(exc)
+                is_temporary = any(
+                    marker in error_text
+                    for marker in ("429", "500", "502", "503", "504", "UNAVAILABLE", "RESOURCE_EXHAUSTED")
+                )
+                if not is_temporary or attempt == 1:
+                    break
+                delay = (2**attempt) + random.uniform(0.2, 1.0)
+                print(f"Gemini 暫時無法回覆，{delay:.1f} 秒後重試……")
+                time.sleep(delay)
+
+    raise RuntimeError(
+        "Gemini 主要與備用模型暫時都無法產生摘要；請過一會兒再執行。"
+    ) from last_error
 
 
 def send_summary_email(summary: str) -> None:
