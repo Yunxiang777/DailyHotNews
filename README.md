@@ -35,7 +35,7 @@ GMAIL_ADDRESS=寄件 Gmail
 NEWS_EMAIL_TO=收件 Gmail
 ```
 
-預設寄件和收件地址都是 `yunxiangwang777@gmail.com`。
+請在 `.env` 設定寄件和收件地址；程式不提供預設地址。
 
 填好並儲存 `.env` 後，在專案資料夾的 PowerShell 執行：
 

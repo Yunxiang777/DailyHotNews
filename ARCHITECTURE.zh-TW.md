@@ -25,8 +25,8 @@ daily_hot_news_email.py
 ## 郵件方式
 
 - 使用 Python 標準函式庫 `smtplib` 與 Gmail SMTP SSL（`smtp.gmail.com:465`）。
-- 寄件帳號讀取 `GMAIL_ADDRESS`，預設為 `yunxiangwang777@gmail.com`。
-- 收件帳號讀取 `NEWS_EMAIL_TO`，預設也是 `yunxiangwang777@gmail.com`。
+- 寄件帳號必須從 `.env` 的 `GMAIL_ADDRESS` 讀取，沒有預設地址。
+- 收件帳號必須從 `.env` 的 `NEWS_EMAIL_TO` 讀取，沒有預設地址。
 - Gmail 應用程式密碼從 `GMAIL_APP_PASSWORD` 讀取。程式不會把密碼輸出、寫入檔案或提交到 Git。
 - `python-dotenv` 會從專案根目錄載入 `.env`；`.env` 已加入 `.gitignore`，密碼不會被 Git 追蹤。
 - Gemini API 金鑰從 `GEMINI_API_KEY` 讀取。

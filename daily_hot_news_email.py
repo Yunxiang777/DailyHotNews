@@ -26,7 +26,6 @@ load_dotenv()
 
 HOT_NEWS_URL = "https://money.udn.com/rank/pv/1001/5590"
 USER_AGENT = "DailyHotNews/1.0 (personal news digest)"
-DEFAULT_EMAIL = "yunxiangwang777@gmail.com"
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
@@ -179,8 +178,8 @@ def summarize_stories(stories: list[Story]) -> str:
 
 
 def send_summary_email(summary: str) -> None:
-    sender = os.environ.get("GMAIL_ADDRESS", DEFAULT_EMAIL)
-    recipient = os.environ.get("NEWS_EMAIL_TO", DEFAULT_EMAIL)
+    sender = os.environ.get("GMAIL_ADDRESS")
+    recipient = os.environ.get("NEWS_EMAIL_TO")
     app_password = os.environ.get("GMAIL_APP_PASSWORD")
     if not app_password:
         raise RuntimeError(
@@ -204,7 +203,7 @@ def send_summary_email(summary: str) -> None:
 def main() -> int:
     missing = [
         name
-        for name in ("GEMINI_API_KEY", "GMAIL_APP_PASSWORD")
+        for name in ("GEMINI_API_KEY", "GMAIL_APP_PASSWORD", "GMAIL_ADDRESS", "NEWS_EMAIL_TO")
         if not os.environ.get(name)
     ]
     if missing:
@@ -222,7 +221,7 @@ def main() -> int:
         print(f"執行失敗，郵件未寄出：{exc}", file=sys.stderr)
         return 1
 
-    print(f"已將五則熱門新聞摘要寄到 {os.environ.get('NEWS_EMAIL_TO', DEFAULT_EMAIL)}。")
+    print(f"已將五則熱門新聞摘要寄到 {os.environ['NEWS_EMAIL_TO']}。")
     return 0
 
 
